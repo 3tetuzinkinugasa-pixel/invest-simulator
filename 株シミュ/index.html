@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>最強・積立投資シミュレーター | 将来の資産を「見える化」</title>
+    <meta name="description" content="毎月の積立額、利回り、期間から将来の資産推移を計算。歴史的な暴落シナリオもシミュレーション可能です。">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&display=swap');
+        body { font-family: 'Noto Sans JP', sans-serif; }
+        .card { border-radius: 24px; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.05); transition: all 0.3s ease; }
+        input[type="range"] { accent-color: #4F46E5; }
+        .ad-label { @apply text-[10px] text-gray-400 mb-1 text-center block tracking-widest; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 flex flex-col min-h-screen">
+
+    <div class="max-w-6xl mx-auto px-4 py-10 flex-grow">
+        <header class="text-center mb-12">
+            <h1 class="text-3xl md:text-5xl font-black text-indigo-700 mb-3 tracking-tight">積立シミュレーター</h1>
+            <p class="text-slate-500 font-medium">暴落リスクも考慮した、より「現実的」な資産形成ガイド</p>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            
+            <aside class="lg:col-span-4 space-y-6">
+                <div class="bg-white p-4 card border border-slate-100">
+                    <span class="ad-label text-xs uppercase font-bold text-gray-400">スポンサーリンク</span>
+                    <div class="h-[250px] bg-slate-50 flex items-center justify-center border-dashed border-2 border-slate-200 rounded-xl overflow-hidden text-slate-300 text-xs">
+                        Google AdSense (Rectangle)
+                    </div>
+                </div>
+
+                <section class="bg-white p-8 card border border-slate-100 shadow-xl">
+                    <h2 class="text-xl font-bold mb-8 flex items-center text-slate-800 border-b pb-4">
+                        <span class="bg-indigo-600 text-white w-8 h-8 flex items-center justify-center rounded-lg mr-3 shadow-md text-sm">1</span>
+                        シミュレーション設定
+                    </h2>
+                    
+                    <div class="space-y-10">
+                        <div>
+                            <div class="flex justify-between items-end mb-3">
+                                <label class="text-sm font-bold text-slate-600">毎月の積立額</label>
+                                <span class="text-2xl font-black text-indigo-600" id="val-amount">5.0万円</span>
+                            </div>
+                            <input type="range" id="input-amount" min="1000" max="300000" step="1000" value="50000" class="w-full h-2.5 bg-slate-200 rounded-lg appearance-none cursor-pointer" oninput="update()">
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between items-end mb-3">
+                                <label class="text-sm font-bold text-slate-600">想定年利</label>
+                                <span class="text-2xl font-black text-indigo-600" id="val-rate">5.0%</span>
+                            </div>
+                            <input type="range" id="input-rate" min="0.1" max="15" step="0.1" value="5" class="w-full h-2.5 bg-slate-200 rounded-lg appearance-none cursor-pointer" oninput="update()">
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between items-end mb-3">
+                                <label class="text-sm font-bold text-slate-600">積立期間</label>
+                                <span class="text-2xl font-black text-indigo-600" id="val-years">20年</span>
+                            </div>
+                            <input type="range" id="input-years" min="1" max="50" step="1" value="20" class="w-full h-2.5 bg-slate-200 rounded-lg appearance-none cursor-pointer" oninput="update()">
+                        </div>
+
+                        <div class="pt-6 border-t border-slate-100">
+                            <label class="flex items-center cursor-pointer group bg-slate-50 p-4 rounded-2xl hover:bg-red-50 transition-colors">
+                                <input type="checkbox" id="input-crash" class="hidden peer" onchange="update()">
+                                <div class="w-12 h-6 bg-slate-300 rounded-full peer peer-checked:bg-red-500 relative transition-all after:content-[''] after:absolute after:top-1 after:left-1 after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-6"></div>
+                                <div class="ml-4">
+                                    <span class="block text-sm font-bold text-slate-700 group-hover:text-red-600 transition-colors">暴落リスクを想定</span>
+                                    <span class="text-[10px] text-slate-400">期間の途中で-35%の下落が発生</span>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+                </section>
+            </aside>
+
+            <main class="lg:col-span-8 space-y-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="bg-white p-8 card border border-slate-100 border-l-[12px] border-l-slate-200">
+                        <p class="text-slate-400 text-xs font-bold mb-2 uppercase tracking-widest">累計積立元本</p>
+                        <p id="res-principal" class="text-4xl font-black text-slate-800">0円</p>
+                    </div>
+                    <div class="bg-indigo-700 p-8 card shadow-2xl shadow-indigo-200 border-l-[12px] border-l-indigo-500">
+                        <p class="text-indigo-200 text-xs font-bold mb-2 uppercase tracking-widest">最終資産総額（予測）</p>
+                        <p id="res-total" class="text-4xl font-black text-white">0円</p>
+                    </div>
+                </div>
+
+                <div class="bg-white p-8 card border border-slate-100 shadow-sm relative">
+                    <div class="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
+                        <h3 class="font-bold text-slate-700 flex items-center text-lg">
+                            <span class="bg-indigo-100 text-indigo-600 w-2 h-6 rounded mr-2"></span>
+                            資産推移グラフ
+                        </h3>
+                        <div class="flex items-center space-x-6 text-xs font-bold text-slate-400">
+                            <span class="flex items-center"><span class="w-4 h-4 bg-indigo-500 rounded mr-2"></span> 投資元本</span>
+                            <span class="flex items-center"><span class="w-4 h-4 bg-orange-400 rounded mr-2"></span> 運用収益</span>
+                        </div>
+                    </div>
+                    <div class="h-96 w-full">
+                        <canvas id="mainChart"></canvas>
+                    </div>
+                </div>
+
+                <div id="message-box" class="p-8 rounded-[32px] bg-emerald-50 border border-emerald-100 text-emerald-800 flex items-start shadow-sm">
+                    <span class="text-2xl mr-4">💡</span>
+                    <div>
+                        <h4 class="font-black text-emerald-900 mb-1 leading-none">AI分析アドバイス</h4>
+                        <p id="advice-text" class="text-sm leading-relaxed font-medium"></p>
+                    </div>
+                </div>
+
+                <div class="py-6">
+                    <span class="ad-label uppercase font-bold text-gray-400">スポンサーリンク</span>
+                    <div class="h-[100px] md:h-[200px] bg-slate-50 flex items-center justify-center border-dashed border-2 border-slate-200 rounded-3xl text-slate-300 text-xs overflow-hidden">
+                        Google AdSense (Horizontal Banner)
+                    </div>
+                </div>
+
+                <section class="bg-white p-10 card border border-slate-100 prose prose-slate max-w-none shadow-sm">
+                    <h2 class="text-2xl font-black text-slate-800 mb-6 border-b-4 border-indigo-100 inline-block pb-1">積立投資を成功させるための「鉄の掟」</h2>
+                    <p class="text-slate-600 leading-loose">
+                        投資において「いつ始めるか」よりも大切なのは「いつまで続けるか」です。複利の効果は、期間が後半になればなるほど爆発的に増えていく性質を持っています。
+                    </p>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8 my-8">
+                        <div class="bg-slate-50 p-6 rounded-2xl">
+                            <h3 class="text-indigo-700 font-bold mb-3 mt-0">① ドルコスト平均法の恩恵</h3>
+                            <p class="text-sm mb-0">価格が下がった時に「安くたくさん買える」のが積立投資の強みです。シミュレーターの暴落スイッチを入れた時、一時的にグラフが凹んでも、最終的な増え方が力強いことを確認してください。</p>
+                        </div>
+                        <div class="bg-slate-50 p-6 rounded-2xl">
+                            <h3 class="text-indigo-700 font-bold mb-3 mt-0">② 感情を排除した仕組み化</h3>
+                            <p class="text-sm mb-0">暴落時に「怖い」と思って積立を止めてしまうのが、最も資産を減らす原因です。あらかじめ暴落をシミュレーションしておくことで、いざという時のパニックを防ぐことができます。</p>
+                        </div>
+                    </div>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <footer class="bg-white border-t border-slate-200 pt-16 pb-12 mt-20 text-center">
+        <div class="max-w-6xl mx-auto px-4">
+            <nav class="flex flex-wrap justify-center gap-6 md:gap-12 mb-10 text-sm font-bold text-slate-500">
+                <a href="policy.html" class="hover:text-indigo-600 transition-colors">プライバシーポリシー</a>
+                <a href="about.html" class="hover:text-indigo-600 transition-colors">免責事項</a>
+                <a href="about.html" class="hover:text-indigo-600 transition-colors">運営者情報</a>
+                <a href="mailto:takahashi.1237321@gmail.com" class="hover:text-indigo-600 transition-colors">お問い合わせ</a>
+            </nav>
+            <div class="max-w-2xl mx-auto text-[10px] text-slate-400 leading-relaxed px-6">
+                <p class="mb-4 text-center">
+                    【免責事項】本サイトで提供する積立シミュレーションの結果は、入力されたデータに基づいた計算上の数値であり、将来の運用成果を保証・示唆するものではありません。実際の投資における損失等について、本サイトは一切の責任を負いかねます。投資判断は必ずご自身の責任で行ってください。
+                </p>
+                <p>&copy; 2026 積立シミュレーター All Rights Reserved.</p>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        let chart = null;
+
+        function update() {
+            const amount = parseInt(document.getElementById('input-amount').value);
+            const rate = parseFloat(document.getElementById('input-rate').value) / 100;
+            const years = parseInt(document.getElementById('input-years').value);
+            const crash = document.getElementById('input-crash').checked;
+
+            document.getElementById('val-amount').innerText = (amount / 10000).toFixed(1) + "万円";
+            document.getElementById('val-rate').innerText = (rate * 100).toFixed(1) + "%";
+            document.getElementById('val-years').innerText = years + "年";
+
+            let total = 0;
+            let principal = 0;
+            let labels = [];
+            let principalData = [];
+            let profitData = [];
+            const monthlyRate = rate / 12;
+
+            for (let y = 1; y <= years; y++) {
+                for (let m = 1; m <= 12; m++) {
+                    total = (total + amount) * (1 + monthlyRate);
+                    principal += amount;
+                }
+                // 期間の2/3あたりで暴落を発生（より後半のダメージを可視化）
+                if (crash && y === Math.floor(years * 0.7)) {
+                    total = total * 0.65;
+                }
+                labels.push(y + "年目");
+                principalData.push(principal);
+                profitData.push(Math.max(0, Math.round(total - principal)));
+            }
+
+            document.getElementById('res-principal').innerText = Math.round(principal).toLocaleString() + " 円";
+            document.getElementById('res-total').innerText = Math.round(total).toLocaleString() + " 円";
+
+            const ratio = (total / principal).toFixed(1);
+            let msg = `このペースで ${years}年 積み立てると、資産は元本の約 ${ratio}倍 に成長します。`;
+            if (crash) msg += " 暴落時の一時的な落ち込みを乗り越えることが、長期的な成功の鍵となります。";
+            document.getElementById('advice-text').innerText = msg;
+
+            renderChart(labels, principalData, profitData);
+        }
+
+        function renderChart(labels, principalData, profitData) {
+            const ctx = document.getElementById('mainChart').getContext('2d');
+            if (chart) chart.destroy();
+
+            chart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        { label: '投資元本', data: principalData, backgroundColor: '#6366F1', borderRadius: 4, barPercentage: 0.8 },
+                        { label: '運用収益', data: profitData, backgroundColor: '#FB923C', borderRadius: 4, barPercentage: 0.8 }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { stacked: true, grid: { display: false }, ticks: { font: { size: 10 } } },
+                        y: { stacked: true, ticks: { callback: v => (v / 10000) + '万', font: { size: 10 } }, grid: { borderDash: [5, 5] } }
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                            padding: 12,
+                            titleFont: { size: 14, weight: 'bold' },
+                            callbacks: {
+                                label: (context) => ` ${context.dataset.label}: ${context.raw.toLocaleString()}円`
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        window.onload = update;
+    </script>
+</body>
+</html>
